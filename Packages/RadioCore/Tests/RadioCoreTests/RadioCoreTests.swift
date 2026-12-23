@@ -1,0 +1,134 @@
+import XCTest
+@testable import RadioCore
+
+final class RadioCoreTests: XCTestCase {
+    private func raw(_ id: String, _ name: String, _ url: String, homepage: String = "", language: String = "",
+                     codec: String = "MP3", clicks: Int = 0) -> RawStation {
+        RawStation(stationuuid: id, name: name, url: url, url_resolved: url, homepage: homepage, favicon: "",
+                   tags: "", language: language, codec: codec, clickcount: clicks)
+    }
+
+    private func community(_ items: [RawStation]) throws -> [Station] {
+        try CatalogBuilder().build(from: items).filter { !$0.isFeatured }
+    }
+
+    private let mnm = Station(id: "x", name: "MNM", network: "VRT", streams: [])
+
+    // MARK: Catalogus
+
+    func testBundledCatalogIsComplete() throws {
+        let all = try CatalogBuilder().build(from: CatalogBuilder.bundledSnapshot())
+        XCTAssertGreaterThan(all.count, 400)
+        XCTAssertEqual(Set(all.map(\.id)).count, all.count, "dubbele id's")
+        XCTAssertTrue(all.allSatisfy { !$0.streams.isEmpty && !$0.name.isEmpty })
+        for featured in all where featured.isFeatured {
+            XCTAssertTrue(featured.streams.allSatisfy { $0.scheme == "https" }, featured.name)
+            XCTAssertFalse(featured.genres.isEmpty, featured.name)
+        }
+        for name in ["studiobrussel", "qmusic", "classic21", "brf1"] {
+            XCTAssertEqual(all.filter { $0.name.squashed == name }.count, 1, name)
+        }
+    }
+
+    func testCommunityDuplicatesOfFeaturedStationsDisappear() throws {
+        XCTAssertTrue(try community([raw("1", "StuBru!!", "http://icecast.vrtcdn.be/stubru-mid.mp3")]).isEmpty)
+        // Maar een themakanaal is geen dubbel van de hoofdzender.
+        XCTAssertEqual(try community([raw("1", "Iets", "http://icecast.vrtcdn.be/stubru_nieuw-high.mp3")]).count, 1)
+    }
+
+    func testSameStationMergesWithMostPopularStreamFirst() throws {
+        let result = try community([
+            raw("1", "Radio Test", "http://a.be/low", homepage: "https://www.test.be", clicks: 1),
+            raw("2", "Radio Test [AAC 64 kbit]", "https://b.be/high", homepage: "http://test.be/live", clicks: 9),
+        ])
+        XCTAssertEqual(result.map(\.id), ["2"])
+        XCTAssertEqual(result[0].streams.map(\.absoluteString), ["https://b.be/high", "http://a.be/low"])
+    }
+
+    func testSameNameOnDifferentSitesStaysSeparate() throws {
+        XCTAssertEqual(try community([
+            raw("1", "Gold FM", "http://a.be/1", homepage: "http://a.be"),
+            raw("2", "Gold FM", "http://b.be/1", homepage: "http://b.be"),
+        ]).count, 2)
+    }
+
+    func testUnplayableEntriesAreDropped() throws {
+        XCTAssertTrue(try community([
+            raw("1", "Ogg", "http://a.be/x", codec: "OGG"),
+            raw("2", "  ", "http://a.be/y"),
+            raw("3", "Nieuws", "http://progressive-audio.vrtcdn.be/content/fixed/x.mp3"),
+            raw("4", "Raar", "rtmp://a.be/z"),
+        ]).isEmpty)
+    }
+
+    func testCleanName() {
+        XCTAssertEqual(CatalogBuilder.cleanName(" Radio RGR Dance Rotselaar, Be"), "Radio RGR Dance Rotselaar")
+        XCTAssertEqual(CatalogBuilder.cleanName("Radio Campus BXL 92.1 [AAC+]"), "Radio Campus BXL 92.1")
+        XCTAssertEqual(CatalogBuilder.cleanName("Willy - aac"), "Willy")
+        XCTAssertEqual(CatalogBuilder.cleanName("VRT - Radio 2 (Limburg)"), "VRT - Radio 2 (Limburg)")
+    }
+
+    func testBulkLanguageCountsAsUnknown() throws {
+        let builder = try CatalogBuilder()
+        XCTAssertEqual(builder.languages(of: raw("zz", "A", "http://a.be", language: "dutch,french,german")), [])
+        XCTAssertEqual(builder.languages(of: raw("zz", "A", "http://a.be", language: "dutch,flemish")), [.dutch])
+    }
+
+    func testBrokenRecordDoesNotSinkTheList() throws {
+        let json = #"[{"name":1},{"stationuuid":"a","name":"A","url_resolved":"http://a.be"}]"#
+        XCTAssertEqual(try RawStation.decodeList(Data(json.utf8)).map(\.name), ["A"])
+    }
+
+    // MARK: Zoeken
+
+    func testSearch() throws {
+        let all = try CatalogBuilder().build(from: [])
+        func names(_ q: String) -> [String] { StationFilter(query: q).apply(to: all).map(\.name) }
+        XCTAssertEqual(names("studiobrussel"), ["Studio Brussel"])
+        XCTAssertEqual(names("premiere"), ["La Première"])
+        XCTAssertEqual(names("vivacite lie"), ["VivaCité Liège"])
+        XCTAssertTrue(names("q music").contains("Qmusic"))
+        XCTAssertEqual(StationFilter(language: .german).apply(to: all).map(\.name), ["BRF1", "BRF2"])
+        XCTAssertTrue(names("bestaatniet").isEmpty)
+    }
+
+    // MARK: Nu op antenne
+
+    func testTrackInfo() {
+        let track = TrackInfo(streamTitle: "RAY DALTON - GO THAT HIGH", station: mnm)
+        XCTAssertEqual(track?.artist, "RAY DALTON")
+        XCTAssertEqual(track?.title, "GO THAT HIGH")
+        XCTAssertEqual(TrackInfo(streamTitle: "Blowing In The Wind", station: mnm)?.title, "Blowing In The Wind")
+    }
+
+    func testTrackInfoIgnoresNoise() {
+        for noise in ["", " - ", "AD", "adbreak_end", "ADBREAK_END", "VRT MNM"] {
+            XCTAssertNil(TrackInfo(streamTitle: noise, station: mnm), noise)
+        }
+        let radio2 = Station(id: "y", name: "Radio 2 Antwerpen", network: "VRT", streams: [])
+        XCTAssertNil(TrackInfo(streamTitle: "Radio 2 in Antwerpen", station: radio2))
+    }
+
+    // MARK: Herverbinden
+
+    func testReconnectTriesOtherStreamFirstThenBacksOffThenStops() {
+        var policy = ReconnectPolicy(streamCount: 2)
+        var attempts: [ReconnectPolicy.Attempt] = []
+        while let next = policy.next(afterPlayingFor: 0) { attempts.append(next) }
+        XCTAssertEqual(attempts.map(\.streamIndex), [1, 0, 1, 0, 1, 0, 1])
+        XCTAssertEqual(attempts.map(\.delay), [0, 1, 2, 4, 8, 15, 30])
+    }
+
+    func testReconnectResetsOnlyAfterStablePlayback() {
+        var policy = ReconnectPolicy(streamCount: 1)
+        for _ in 0..<6 { XCTAssertNotNil(policy.next(afterPlayingFor: 3)) }
+        XCTAssertNil(policy.next(afterPlayingFor: 3))
+        XCTAssertEqual(policy.next(afterPlayingFor: 60)?.delay, 1)
+    }
+
+    func testMonogram() {
+        XCTAssertEqual(mnm.monogram, "MNM")
+        XCTAssertEqual(Station(id: "", name: "Studio Brussel", streams: []).monogram, "SB")
+        XCTAssertEqual(Station(id: "", name: "Radio 1", streams: []).monogram, "1")
+    }
+}

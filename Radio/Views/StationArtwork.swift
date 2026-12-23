@@ -1,0 +1,98 @@
+import RadioCore
+import SwiftUI
+import UIKit
+
+/// Tegels en logo's als UIImage, voor vergrendelscherm en CarPlay.
+@MainActor
+enum StationArtwork {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    /// Onze eigen lijst krijgt altijd een tegel in merkkleur; de rest gebruikt zijn logo als dat er is.
+    static func logo(for station: Station) async -> UIImage? {
+        guard let url = station.artworkURL else { return nil }
+        let key = url.absoluteString as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: fitting(data)),
+              image.size.width >= 32 else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    static func tile(for station: Station, side: CGFloat) -> UIImage {
+        let renderer = ImageRenderer(content: MonogramTile(station: station).frame(width: side, height: side))
+        return renderer.uiImage ?? UIImage()
+    }
+
+    /// Logo's zijn zelden vierkant en vaak doorzichtig: centreren op wit.
+    static func framed(_ image: UIImage, side: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            let scale = side * 0.86 / max(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+        }
+    }
+
+    private static func fitting(_ data: Data) -> CGSize {
+        guard let size = UIImage(data: data)?.size, size.width > 0, size.height > 0 else { return CGSize(width: 1, height: 1) }
+        let scale = min(1, 600 / max(size.width, size.height))
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+}
+
+extension Station {
+    var tint: Color {
+        if let color, let value = UInt32(color, radix: 16) {
+            return Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+        }
+        // Vaste kleur per zender; hashValue verschilt bij elke start van de app.
+        let hash = id.unicodeScalars.reduce(UInt32(5381)) { ($0 &* 33) ^ $1.value }
+        return Color(hue: Double(hash % 360) / 360, saturation: 0.55, brightness: 0.55)
+    }
+}
+
+struct MonogramTile: View {
+    let station: Station
+
+    var body: some View {
+        GeometryReader { geometry in
+            Text(station.monogram)
+                .font(.system(size: geometry.size.width * 0.42, weight: .heavy, design: .rounded))
+                .minimumScaleFactor(0.4)
+                .lineLimit(1)
+                .foregroundStyle(.white)
+                .padding(geometry.size.width * 0.1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(station.tint.gradient)
+    }
+}
+
+struct StationTile: View {
+    let station: Station
+    let side: CGFloat
+    @State private var logo: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let logo {
+                Color.white
+                Image(uiImage: logo).resizable().scaledToFit().padding(side * 0.07)
+            } else {
+                MonogramTile(station: station)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(.rect(cornerRadius: side * 0.22, style: .continuous))
+        .accessibilityHidden(true)
+        .task(id: station.id) {
+            logo = nil
+            logo = await StationArtwork.logo(for: station)
+        }
+    }
+}
