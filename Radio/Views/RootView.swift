@@ -17,7 +17,17 @@ struct RootView: View {
                 .tag("favorieten")
         }
         .sheet(isPresented: $showsPlayer) { PlayerView() }
+        .tint(.brand)
     }
+}
+
+extension Color {
+    /// Expliciet in code: met enkel de AccentColor-asset bleef het gekozen tabblad op iOS 26 onzichtbaar.
+    static let brand = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1, green: 0.353, blue: 0.373, alpha: 1)
+            : UIColor(red: 0.784, green: 0.063, blue: 0.18, alpha: 1)
+    })
 }
 
 private extension View {

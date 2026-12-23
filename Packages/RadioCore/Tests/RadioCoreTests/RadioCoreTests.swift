@@ -102,7 +102,7 @@ final class RadioCoreTests: XCTestCase {
     }
 
     func testTrackInfoIgnoresNoise() {
-        for noise in ["", " - ", "AD", "adbreak_end", "ADBREAK_END", "VRT MNM"] {
+        for noise in ["", " - ", "AD", "adbreak_end", "ADBREAK_END", "VRT MNM", "MNM - de grootste hits"] {
             XCTAssertNil(TrackInfo(streamTitle: noise, station: mnm), noise)
         }
         let radio2 = Station(id: "y", name: "Radio 2 Antwerpen", network: "VRT", streams: [])

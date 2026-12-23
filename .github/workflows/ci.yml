@@ -56,6 +56,10 @@ jobs:
           xcrun simctl ui "$UDID" appearance dark
           sleep 2
           shot donker
+          grep -q "staat=playing" log.txt
+          xcrun simctl launch --terminate-running-process "$UDID" be.jeckhartt.radio -tabblad favorieten
+          sleep 6
+          shot favorieten
           grep ROOKTEST log.txt || { cat log.txt; exit 1; }
           grep -q "staat=playing" log.txt
       - uses: actions/upload-artifact@v4

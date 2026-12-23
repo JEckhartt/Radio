@@ -16,6 +16,8 @@ public struct TrackInfo: Equatable, Sendable {
         if let range = text.range(of: " - ") {
             let artist = String(text[..<range.lowerBound]).trimmed
             let title = String(text[range.upperBound...]).trimmed
+            // "MNM hits - de grootste hits, non-stop" is een slogan, geen liedje.
+            if artist.squashed == station.name.squashed { return nil }
             if !artist.isEmpty, !title.isEmpty {
                 self.artist = artist
                 self.title = title
