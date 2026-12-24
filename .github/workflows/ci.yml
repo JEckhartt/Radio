@@ -57,6 +57,17 @@ jobs:
         run: >
           xcodebuild build -quiet -project Radio.xcodeproj -scheme Radio -configuration Release
           -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          CURRENT_PROJECT_VERSION=${{ github.run_number }}
+      - name: Maak IPA (niet ondertekend)
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Radio.app Payload/
+          zip -qry Radio-Belgie.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: Radio-Belgie.ipa
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -64,3 +75,22 @@ jobs:
           path: |
             shots
             log.txt
+
+  release:
+    name: Publiceer IPA
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+    needs: [core, simulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa
+      - run: >
+          gh release create "v1.0-${{ github.run_number }}" Radio-Belgie.ipa
+          --target "$GITHUB_SHA" --latest --title "Radio België 1.0 (${{ github.run_number }})"
+          --notes "Niet-ondertekende IPA voor iOS 17 of nieuwer. Onderteken hem zelf voor je hem installeert."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

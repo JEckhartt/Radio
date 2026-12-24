@@ -14,6 +14,8 @@ Open `Radio.xcodeproj` in Xcode 16 of nieuwer, kies een iPhone-simulator en druk
 
 Op een echt toestel: kies eerst je team onder *Radio → Signing & Capabilities*. Een gratis Apple-account volstaat (de app verloopt dan na zeven dagen). Is de bundle-ID bezet, kies dan een eigen.
 
+Zonder Mac: [download de IPA](https://github.com/JEckhartt/Radio/releases/latest/download/Radio-Belgie.ipa) en onderteken hem met je eigen sideload-dienst. GitHub maakt een nieuwe als `[release]` in de commitboodschap staat.
+
 ## CarPlay
 
 In de simulator werkt CarPlay meteen: *I/O → External Displays → CarPlay*.
