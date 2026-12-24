@@ -84,7 +84,9 @@ final class RadioCoreTests: XCTestCase {
     func testSearch() throws {
         let all = try CatalogBuilder().build(from: [])
         func names(_ q: String) -> [String] { StationFilter(query: q).apply(to: all).map(\.name) }
-        XCTAssertEqual(names("studiobrussel"), ["Studio Brussel"])
+        XCTAssertEqual(names("studiobrussel"), names("studio brussel"))
+        XCTAssertEqual(names("studio brussel").first, "Studio Brussel")
+        XCTAssertEqual(names("studio brussel").count, 6, "hoofdzender plus vijf themakanalen")
         XCTAssertEqual(names("premiere"), ["La Première"])
         XCTAssertEqual(names("vivacite lie"), ["VivaCité Liège"])
         XCTAssertTrue(names("q music").contains("Qmusic"))
