@@ -1,0 +1,46 @@
+name: NowPlayingFix
+on:
+  push:
+    paths: ["NowPlayingFix/**", ".github/workflows/nowplayingfix.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  dylib:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bouw
+        run: |
+          FLAGS="-arch arm64 -fobjc-arc -Wall -Werror -O2 -framework Foundation -framework MediaPlayer"
+          LIB="-dynamiclib -install_name @rpath/NowPlayingFix.dylib NowPlayingFix/NowPlayingFix.m"
+          mkdir -p out Test.app/Frameworks
+          xcrun -sdk iphoneos clang $FLAGS -miphoneos-version-min=14.0 $LIB -o out/NowPlayingFix.dylib
+          codesign -f -s - out/NowPlayingFix.dylib
+          SIM="xcrun -sdk iphonesimulator clang $FLAGS -mios-simulator-version-min=14.0"
+          $SIM -DNPF_LOG $LIB -o Test.app/Frameworks/NowPlayingFix.dylib
+          cp NowPlayingFix/Test/Info.plist Test.app/
+          $SIM -framework UIKit NowPlayingFix/Test/main.m Test.app/Frameworks/NowPlayingFix.dylib -Wl,-rpath,@executable_path/Frameworks -o Test.app/Test
+          codesign -f -s - Test.app/Frameworks/NowPlayingFix.dylib
+          codesign -f -s - Test.app
+          otool -L Test.app/Test out/NowPlayingFix.dylib
+      - name: Test in simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" Test.app
+          xcrun simctl launch --console-pty "$UDID" be.jeckhartt.nowplayingfix.test 2>&1 | tee out/log.txt
+          grep -q "NPF ready=be.jeckhartt.nowplayingfix.test" out/log.txt
+          test "$(grep -c "NPF call=be.jeckhartt.nowplayingfix.test" out/log.txt)" = 2
+          grep -q "TEST bundle=com.google.ios.youtube title=Twee" out/log.txt
+          grep -q "TEST cleared=1" out/log.txt
+          grep -q "TEST done" out/log.txt
+          ! grep -q "exception=" out/log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dylib
+          path: out
