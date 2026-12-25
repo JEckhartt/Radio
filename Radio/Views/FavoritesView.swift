@@ -34,7 +34,7 @@ struct FavoritesView: View {
 
     private var grid: some View {
         GeometryReader { geometry in
-            let side = max(100, (geometry.size.width - 56) / 2)
+            let side = max(100, (geometry.size.width - 48) / 2)
             ScrollView {
                 LazyVGrid(columns: [GridItem(.fixed(side), spacing: 16), GridItem(.fixed(side))], spacing: 22) {
                     ForEach(favorites.stations) { StationCard(station: $0, queue: favorites.stations, side: side) }

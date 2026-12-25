@@ -41,7 +41,7 @@ private struct ShelfRow: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.title2.bold())
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
@@ -49,7 +49,7 @@ private struct ShelfRow: View {
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
         }
     }
@@ -83,6 +83,6 @@ private struct QuickPicks: View {
                 .contextMenu { FavoriteButton(station: station) }
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
     }
 }
