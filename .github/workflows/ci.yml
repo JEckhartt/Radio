@@ -54,7 +54,10 @@ jobs:
           open_app -tabblad favorieten -demo YES
           shot favorieten
           open_app -autoplay vrt-vuurland -speler YES
+          sleep 10
           shot speler
+          open_app -speler YES -onderaan YES
+          shot eerder
           grep ROOKTEST log.txt || { cat log.txt; exit 1; }
           grep -q "staat=playing" log.txt
       - name: Release-build voor een echt toestel

@@ -75,6 +75,9 @@ struct PlayerView: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                #if DEBUG
+                .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "onderaan") ? .bottom : nil)
+                #endif
             }
             .background { Backdrop(station: station).ignoresSafeArea() }
             .environment(\.colorScheme, .dark)
