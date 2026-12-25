@@ -57,6 +57,18 @@ enum StationArtwork {
         }
     }
 
+    static func accent(of image: UIImage) -> Accent {
+        let side = 40
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            guard let cgImage = image.cgImage,
+                  let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        return Accent(rgba: pixels)
+    }
+
     private static func fitting(_ data: Data) -> CGSize {
         guard let size = UIImage(data: data)?.size, size.width > 0, size.height > 0 else { return CGSize(width: 1, height: 1) }
         let scale = min(1, 600 / max(size.width, size.height))

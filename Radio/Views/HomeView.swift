@@ -67,7 +67,7 @@ private struct QuickPicks: View {
                 Button { player.play(station, in: stations) } label: {
                     HStack(spacing: 10) {
                         StationTile(station: station, side: 44)
-                        Text(station.name)
+                        Text(station.shortName)
                             .font(.footnote.weight(.semibold))
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)

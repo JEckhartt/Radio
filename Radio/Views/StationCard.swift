@@ -23,7 +23,7 @@ struct StationCard: View {
                         }
                     }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(station.name).font(.subheadline.weight(.semibold))
+                    Text(station.shortName).font(.subheadline.weight(.semibold))
                     Text(station.genres.first?.label ?? station.subtitle).font(.footnote).foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
@@ -33,6 +33,7 @@ struct StationCard: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(station.name)
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
         .contextMenu { FavoriteButton(station: station) }
     }

@@ -51,7 +51,7 @@ struct Category: Identifiable, Hashable {
         genre(.rock, 0.42, 0.16, 0.62, "vrt-stubru"),
         genre(.dance, 0.10, 0.30, 0.82, "vrt-untz"),
         genre(.oldies, 0.80, 0.33, 0.05, "dpg-joegold"),
-        genre(.local, 0.05, 0.47, 0.40, "dpg-joell"),
+        Category(title: "Nederlandstalig", genre: .local, color: Color(red: 0.05, green: 0.47, blue: 0.40), coverID: "dpg-joell"),
         genre(.classical, 0.38, 0.34, 0.66, "vrt-klara"),
         genre(.jazz, 0.55, 0.20, 0.22, "rtbf-musiq3"),
         genre(.news, 0.05, 0.38, 0.60, "vrt-nws"),

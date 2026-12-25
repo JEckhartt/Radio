@@ -69,6 +69,22 @@ final class RadioCoreTests: XCTestCase {
         for shelf in Shelf.home { XCTAssertEqual(Set(shelf.stationIDs).count, shelf.stationIDs.count, shelf.title) }
     }
 
+    func testShortNameDropsOnlyTheStudioBrusselPrefix() throws {
+        let stations = try CatalogBuilder().build(from: [])
+        XCTAssertEqual(stations.first { $0.id == "vrt-vuurland" }?.shortName, "Vuurland")
+        XCTAssertEqual(stations.first { $0.id == "vrt-stubru" }?.shortName, "Studio Brussel")
+    }
+
+    func testAccentIgnoresWhiteAndStaysReadable() {
+        let white: [UInt8] = [255, 255, 255, 255], purple: [UInt8] = [184, 107, 255, 255]
+        let accent = Accent(rgba: Array(repeating: white, count: 80).flatMap { $0 } + Array(repeating: purple, count: 20).flatMap { $0 })
+        XCTAssertGreaterThan(accent.blue, accent.red)
+        XCTAssertGreaterThan(accent.red, accent.green)
+        XCTAssertLessThanOrEqual(accent.darkened(to: 0.14).luminance, 0.14)
+        XCTAssertEqual(Accent(rgba: Array(repeating: white, count: 100).flatMap { $0 }), .neutral)
+        XCTAssertEqual(Accent(rgba: []), .neutral)
+    }
+
     func testCleanName() {
         XCTAssertEqual(CatalogBuilder.cleanName(" Radio RGR Dance Rotselaar, Be"), "Radio RGR Dance Rotselaar")
         XCTAssertEqual(CatalogBuilder.cleanName("Radio Campus BXL 92.1 [AAC+]"), "Radio Campus BXL 92.1")

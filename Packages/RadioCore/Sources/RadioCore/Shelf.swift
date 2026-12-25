@@ -1,5 +1,13 @@
 import Foundation
 
+extension Station {
+    /// Voor onder een cover: het logo toont al dat het om Studio Brussel gaat.
+    public var shortName: String {
+        let prefix = "Studio Brussel "
+        return name.hasPrefix(prefix) ? String(name.dropFirst(prefix.count)) : name
+    }
+}
+
 /// Een horizontale rij op het startscherm, met de hand samengesteld.
 public struct Shelf: Identifiable, Sendable {
     public let title: String

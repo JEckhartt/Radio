@@ -110,7 +110,7 @@ struct PlayerView: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(track?.title ?? station.name).font(.title2.bold())
-                Text(detail).font(.body).foregroundStyle(.white.opacity(0.75))
+                Text(detail).font(.body).foregroundStyle(.white.opacity(0.85))
             }
             .lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -188,33 +188,33 @@ private struct LiveBadge: View {
     }
 }
 
-/// De kleuren van het logo, sterk vervaagd en verdonkerd zodat witte tekst altijd leesbaar blijft.
+/// Rustig verloop in de hoofdkleur van het logo, donker genoeg voor witte tekst.
 private struct Backdrop: View {
     let station: Station
-    @State private var logo: UIImage?
+    @State private var accent: Accent?
 
     var body: some View {
         ZStack {
-            station.tint
-            if let logo {
-                GeometryReader { geometry in
-                    Image(uiImage: logo)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .scaleEffect(1.5)
-                        .blur(radius: 70, opaque: true)
-                }
-                .transition(.opacity)
+            Color.black
+            if let accent {
+                LinearGradient(stops: [.init(color: color(accent, 0.28), location: 0),
+                                       .init(color: color(accent, 0.13), location: 0.55),
+                                       .init(color: color(accent, 0.04), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .id(accent)
+                    .transition(.opacity)
             }
-            LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
         }
-        .clipped()
         .task(id: station.id) {
-            let new = await StationArtwork.logo(for: station)
+            let logo = await StationArtwork.logo(for: station)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.5)) { logo = new }
+            let image = logo ?? StationArtwork.tile(for: station, side: 40)
+            withAnimation(.easeInOut(duration: 0.5)) { accent = StationArtwork.accent(of: image) }
         }
+    }
+
+    private func color(_ accent: Accent, _ limit: Double) -> Color {
+        let shade = accent.darkened(to: limit)
+        return Color(red: shade.red, green: shade.green, blue: shade.blue)
     }
 }
 
