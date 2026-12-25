@@ -40,7 +40,7 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Radio.app
           mkdir -p shots
           shot() { xcrun simctl io "$UDID" screenshot "shots/$1.png"; }
-          xcrun simctl launch --console-pty "$UDID" be.jeckhartt.radio -autoplay vrt-mnmhits > log.txt 2>&1 &
+          xcrun simctl launch --console-pty "$UDID" be.jeckhartt.radio -autoplay dpg-qmusic > log.txt 2>&1 &
           for _ in $(seq 60); do grep -q "staat=playing" log.txt && break; sleep 2; done
           sleep 10
           shot luister
@@ -49,7 +49,7 @@ jobs:
           shot luister-donker
           grep -q "staat=playing" log.txt
           open_app() { xcrun simctl launch --terminate-running-process "$UDID" be.jeckhartt.radio "$@"; sleep 9; }
-          # Gestopt telt ook het laatste nummer van MNM Hits als eerder gespeeld.
+          # Gestopt telt ook het laatste nummer van Qmusic als eerder gespeeld.
           open_app -speler YES -onderaan YES
           shot eerder
           open_app -tabblad zoek
