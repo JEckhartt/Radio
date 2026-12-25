@@ -48,9 +48,36 @@ final class NowPlayingCenter {
             info[MPMediaItemPropertyArtist] = station.subtitle
         }
         info[MPMediaItemPropertyArtwork] = artwork
+        Self.claimNowPlaying?()
         center.nowPlayingInfo = info
         center.playbackState = isPlaying ? .playing : .paused
     }
+
+    /// Experiment: zegt iOS dat dit geluid bij Radio hoort, zodat een tik op het Dynamic Island Radio opent.
+    /// Bij sideloaden heeft de handtekening een andere app-ID dan onze bundle-ID, en opent iOS een andere app.
+    /// Private API, zelfde aanroep als WebKit (MediaSessionManagerCocoa.mm). Nil als iOS ze niet heeft.
+    private static let claimNowPlaying: (() -> Void)? = {
+        typealias GetLocalOrigin = @convention(c) () -> UnsafeMutableRawPointer?
+        typealias SetParentApplication = @convention(c) (UnsafeMutableRawPointer?, CFString?) -> Void
+        guard let bundleID = Bundle.main.bundleIdentifier,
+              let framework = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY),
+              let getSymbol = dlsym(framework, "MRMediaRemoteGetLocalOrigin"),
+              let setSymbol = dlsym(framework, "MRMediaRemoteSetParentApplication") else {
+            #if DEBUG
+            print("ROOKTEST parent=ontbreekt")
+            #endif
+            return nil
+        }
+        #if DEBUG
+        print("ROOKTEST parent=gevonden \(bundleID)")
+        #endif
+        let getLocalOrigin = unsafeBitCast(getSymbol, to: GetLocalOrigin.self)
+        let setParentApplication = unsafeBitCast(setSymbol, to: SetParentApplication.self)
+        return {
+            guard let origin = getLocalOrigin() else { return }
+            setParentApplication(origin, bundleID as CFString)
+        }
+    }()
 
     private func loadArtwork(for station: Station) {
         guard artworkStationID != station.id else { return }

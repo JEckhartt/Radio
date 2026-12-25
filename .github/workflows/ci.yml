@@ -60,6 +60,7 @@ jobs:
           sleep 10
           shot speler
           grep ROOKTEST log.txt || { cat log.txt; exit 1; }
+          grep -q "parent=gevonden" log.txt
           grep -q "staat=playing" log.txt
       - name: Release-build voor een echt toestel
         run: >
