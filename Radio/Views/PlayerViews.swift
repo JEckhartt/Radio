@@ -66,11 +66,15 @@ struct PlayerView: View {
         if let station = player.station {
             GeometryReader { geometry in
                 let side = min(geometry.size.width - 56, geometry.size.height * 0.46)
-                ViewThatFits(in: .vertical) {
-                    content(station, side: side)
-                    ScrollView { content(station, side: side * 0.7) }
+                ScrollView {
+                    VStack(spacing: 0) {
+                        // Net geen volledig scherm: de titel van de lijst piept eronder uit.
+                        content(station, side: side)
+                            .frame(minHeight: geometry.size.height - 64)
+                        PreviousTracks(entries: player.previousTracks)
+                    }
                 }
-                .frame(width: geometry.size.width, height: geometry.size.height)
+                .scrollIndicators(.hidden)
             }
             .background { Backdrop(station: station).ignoresSafeArea() }
             .environment(\.colorScheme, .dark)
@@ -146,6 +150,42 @@ struct PlayerView: View {
         .disabled(!player.canSkip)
         .opacity(player.canSkip ? 1 : 0.3)
         .accessibilityLabel(label)
+    }
+}
+
+private struct PreviousTracks: View {
+    let entries: [TrackHistory.Entry]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Eerder gespeeld")
+                .font(.title3.bold())
+                .frame(height: 48)
+                .accessibilityAddTraits(.isHeader)
+            if entries.isEmpty {
+                Text("Nummers verschijnen hier terwijl je luistert, als de zender titels meestuurt.")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+            ForEach(entries, id: \.self) { entry in
+                HStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.track.title).font(.body.weight(.semibold))
+                        Text(entry.track.artist ?? "").font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(entry.date, format: .dateTime.hour().minute())
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(.vertical, 10)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 28)
+        .padding(.bottom, 32)
     }
 }
 

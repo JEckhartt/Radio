@@ -18,6 +18,13 @@ final class RadioPlayer {
     /// Laatst beluisterde eerst.
     private(set) var recents: [Station] = []
 
+    private(set) var history = TrackHistory()
+
+    /// Wat er eerder op deze zender voorbijkwam terwijl je luisterde.
+    var previousTracks: [TrackHistory.Entry] {
+        station.map { history.previous(for: $0.id, current: state == .playing ? track : nil) } ?? []
+    }
+
     var isActive: Bool { state == .playing || state == .connecting }
     var canSkip: Bool { queue.count > 1 }
 
@@ -36,6 +43,7 @@ final class RadioPlayer {
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     private static let recentsKey = "onlangs"
+    private static let historyKey = "nummers"
     /// Zo lang mag een stream stilstaan voor we opnieuw verbinden.
     private static let stallTimeout: Duration = .seconds(15)
 
@@ -44,6 +52,9 @@ final class RadioPlayer {
         if let data = UserDefaults.standard.data(forKey: Self.recentsKey) {
             recents = (try? JSONDecoder().decode([Station].self, from: data)) ?? []
             station = recents.first
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.historyKey) {
+            history = (try? JSONDecoder().decode(TrackHistory.self, from: data)) ?? TrackHistory()
         }
         observeSystem()
         metadata.onTitle = { [weak self] in self?.received(title: $0) }
@@ -229,6 +240,9 @@ final class RadioPlayer {
         let new = TrackInfo(streamTitle: title, station: station)
         guard new != track else { return }
         track = new
+        if let new, history.add(new, for: station.id) {
+            UserDefaults.standard.set(try? JSONEncoder().encode(history), forKey: Self.historyKey)
+        }
         publish()
     }
 

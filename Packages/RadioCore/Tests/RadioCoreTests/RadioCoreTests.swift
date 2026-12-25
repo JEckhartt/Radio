@@ -85,6 +85,34 @@ final class RadioCoreTests: XCTestCase {
         XCTAssertEqual(Accent(rgba: []), .neutral)
     }
 
+    func testTrackInfoHandlesStationQuirks() throws {
+        let stations = try CatalogBuilder().build(from: [])
+        let untz = try XCTUnwrap(stations.first { $0.id == "vrt-untz" }), brf = try XCTUnwrap(stations.first { $0.id == "brf2" })
+        for noise in ["UNTZ - The party never stops", "PUB - AD INSERT", "ADINJECT_LENGTH_179997"] {
+            XCTAssertNil(TrackInfo(streamTitle: noise, station: untz), noise)
+        }
+        XCTAssertEqual(TrackInfo(streamTitle: "Schlagermatinee :: Boney M. - Rasputin", station: brf)?.artist, "Boney M.")
+    }
+
+    func testTrackHistory() throws {
+        func track(_ title: String) throws -> TrackInfo { try XCTUnwrap(TrackInfo(streamTitle: title, station: mnm)) }
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let first = try track("A - Een"), second = try track("B - Twee")
+        var history = TrackHistory()
+        XCTAssertTrue(history.add(first, for: "x", at: start))
+        XCTAssertFalse(history.add(first, for: "x", at: start + 60))
+        XCTAssertFalse(history.add(try track("Een losse slogan"), for: "x", at: start + 90))
+        XCTAssertTrue(history.add(second, for: "x", at: start + 200))
+        XCTAssertEqual(history.previous(for: "x", current: second, now: start + 210).map(\.track), [first])
+        XCTAssertEqual(history.previous(for: "x", current: nil, now: start + 210).map(\.track), [second, first])
+        XCTAssertTrue(history.previous(for: "y", current: nil, now: start).isEmpty)
+        let stored = try JSONDecoder().decode(TrackHistory.self, from: JSONEncoder().encode(history))
+        XCTAssertEqual(stored.previous(for: "x", current: second, now: start + 210).first?.date, start)
+        XCTAssertTrue(stored.previous(for: "x", current: nil, now: start + 90_000).isEmpty)
+        for number in 0..<60 { history.add(try track("C - \(number)"), for: "x", at: start + 300) }
+        XCTAssertEqual(history.previous(for: "x", current: nil, now: start + 300).count, 50)
+    }
+
     func testCleanName() {
         XCTAssertEqual(CatalogBuilder.cleanName(" Radio RGR Dance Rotselaar, Be"), "Radio RGR Dance Rotselaar")
         XCTAssertEqual(CatalogBuilder.cleanName("Radio Campus BXL 92.1 [AAC+]"), "Radio Campus BXL 92.1")
