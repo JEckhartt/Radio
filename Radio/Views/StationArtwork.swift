@@ -7,12 +7,26 @@ import UIKit
 enum StationArtwork {
     private static let cache = NSCache<NSString, UIImage>()
 
-    /// Onze eigen lijst krijgt altijd een tegel in merkkleur; de rest gebruikt zijn logo als dat er is.
+    /// Bewaart logo's op schijf, zodat ze meteen verschijnen en ook zonder netwerk blijven staan.
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(memoryCapacity: 4 << 20, diskCapacity: 60 << 20,
+                                          directory: .cachesDirectory.appending(path: "logos"))
+        configuration.requestCachePolicy = .returnCacheDataElseLoad
+        configuration.timeoutIntervalForRequest = 15
+        return URLSession(configuration: configuration)
+    }()
+
+    static func cachedLogo(for station: Station) -> UIImage? {
+        station.artworkURL.flatMap { cache.object(forKey: $0.absoluteString as NSString) }
+    }
+
+    /// Nil als er geen bruikbaar logo is; dan blijft de gekleurde tegel staan.
     static func logo(for station: Station) async -> UIImage? {
         guard let url = station.artworkURL else { return nil }
         let key = url.absoluteString as NSString
         if let hit = cache.object(forKey: key) { return hit }
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
+        guard let (data, response) = try? await session.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: fitting(data)),
               image.size.width >= 32 else { return nil }
@@ -25,14 +39,19 @@ enum StationArtwork {
         return renderer.uiImage ?? UIImage()
     }
 
-    /// Logo's zijn zelden vierkant en vaak doorzichtig: centreren op wit.
+    /// Vierkante logo's zijn app-iconen of covers en mogen de tegel vullen; de rest krijgt lucht rondom.
+    static func margin(for image: UIImage) -> CGFloat {
+        let ratio = image.size.width / max(image.size.height, 1)
+        return (0.95...1.05).contains(ratio) ? 0 : 0.07
+    }
+
     static func framed(_ image: UIImage, side: CGFloat) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { context in
             UIColor.white.setFill()
             context.fill(CGRect(x: 0, y: 0, width: side, height: side))
-            let scale = side * 0.86 / max(image.size.width, image.size.height)
+            let scale = side * (1 - 2 * margin(for: image)) / max(image.size.width, image.size.height)
             let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
             image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
         }
@@ -82,7 +101,7 @@ struct StationTile: View {
         ZStack {
             if let logo {
                 Color.white
-                Image(uiImage: logo).resizable().scaledToFit().padding(side * 0.07)
+                Image(uiImage: logo).resizable().scaledToFit().padding(side * StationArtwork.margin(for: logo))
             } else {
                 MonogramTile(station: station)
             }
@@ -91,8 +110,8 @@ struct StationTile: View {
         .clipShape(.rect(cornerRadius: side * 0.22, style: .continuous))
         .accessibilityHidden(true)
         .task(id: station.id) {
-            logo = nil
-            logo = await StationArtwork.logo(for: station)
+            logo = StationArtwork.cachedLogo(for: station)
+            if logo == nil { logo = await StationArtwork.logo(for: station) }
         }
     }
 }

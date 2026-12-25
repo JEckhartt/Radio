@@ -87,7 +87,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         return CPListSection(items: visible.map { station in
             let side = CPListItem.maximumImageSize.width
             let item = CPListItem(text: station.name, detailText: station.subtitle,
-                                  image: StationArtwork.tile(for: station, side: side))
+                                  image: StationArtwork.cachedLogo(for: station).map { StationArtwork.framed($0, side: side * 3) }
+                                      ?? StationArtwork.tile(for: station, side: side))
+            if StationArtwork.cachedLogo(for: station) == nil, station.artworkURL != nil {
+                Task { [weak item] in
+                    guard let logo = await StationArtwork.logo(for: station) else { return }
+                    item?.setImage(StationArtwork.framed(logo, side: side * 3))
+                }
+            }
             item.userInfo = station.id
             item.playingIndicatorLocation = .trailing
             item.handler = { [weak self] _, done in

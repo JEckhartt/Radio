@@ -24,6 +24,7 @@ final class RadioCoreTests: XCTestCase {
         for featured in all where featured.isFeatured {
             XCTAssertTrue(featured.streams.allSatisfy { $0.scheme == "https" }, featured.name)
             XCTAssertFalse(featured.genres.isEmpty, featured.name)
+            XCTAssertEqual(featured.artworkURL?.scheme, "https", featured.name)
         }
         for name in ["studiobrussel", "qmusic", "classic21", "brf1"] {
             XCTAssertEqual(all.filter { $0.name.squashed == name }.count, 1, name)

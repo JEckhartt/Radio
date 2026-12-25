@@ -32,10 +32,11 @@ public struct CatalogBuilder: Sendable {
         let streams: [URL]
         /// Stukjes stream-URL waaraan we dubbels in de communitylijst herkennen.
         let match: [String]
+        let artwork: URL?
 
         var station: Station {
             Station(id: id, name: name, network: network, languages: languages, genres: genres,
-                    streams: streams, color: color, isFeatured: true)
+                    streams: streams, artworkURL: artwork, color: color, isFeatured: true)
         }
     }
 

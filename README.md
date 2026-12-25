@@ -35,10 +35,12 @@ In een echte auto is toestemming van Apple nodig:
 | `snapshot.json` | Meegeleverde kopie daarvan, voor de eerste start en zonder netwerk |
 | `languages.json` | Taal van zenders waar de database die niet kent |
 
-Ze staan in `Packages/RadioCore/Sources/RadioCore/Resources`. `CatalogBuilder` voegt ze samen en ontdubbelt.
+Logo's zitten niet in deze repo: `curated.json` verwijst ernaar en de app laadt ze zelf in. Ze blijven eigendom van de zenders.
+
+De lijsten staan in `Packages/RadioCore/Sources/RadioCore/Resources`. `CatalogBuilder` voegt ze samen en ontdubbelt.
 
 ```sh
-python3 Tools/check_streams.py    # spelen alle streams uit curated.json nog?
+python3 Tools/check_streams.py    # werken alle streams en logo's uit curated.json nog?
 python3 Tools/update_snapshot.py  # ververs snapshot.json
 swift test --package-path Packages/RadioCore
 ```
