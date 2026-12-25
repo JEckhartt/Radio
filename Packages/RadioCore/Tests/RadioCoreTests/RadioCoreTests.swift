@@ -62,6 +62,13 @@ final class RadioCoreTests: XCTestCase {
         ]).isEmpty)
     }
 
+    func testEveryFeaturedStationIsOnTheHomeScreen() throws {
+        let featured = try CatalogBuilder().build(from: []).map(\.id)
+        let shelved = Shelf.home.flatMap(\.stationIDs)
+        XCTAssertEqual(Set(shelved), Set(featured))
+        for shelf in Shelf.home { XCTAssertEqual(Set(shelf.stationIDs).count, shelf.stationIDs.count, shelf.title) }
+    }
+
     func testCleanName() {
         XCTAssertEqual(CatalogBuilder.cleanName(" Radio RGR Dance Rotselaar, Be"), "Radio RGR Dance Rotselaar")
         XCTAssertEqual(CatalogBuilder.cleanName("Radio Campus BXL 92.1 [AAC+]"), "Radio Campus BXL 92.1")

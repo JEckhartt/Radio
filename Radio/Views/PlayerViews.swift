@@ -1,6 +1,7 @@
 import AVKit
 import RadioCore
 import SwiftUI
+import UIKit
 
 extension RadioPlayer {
     /// Eén regel over wat er gebeurt of speelt.
@@ -59,85 +60,161 @@ struct MiniPlayer: View {
 
 struct PlayerView: View {
     @Environment(RadioPlayer.self) private var player
-    @Environment(FavoritesStore.self) private var favorites
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let station = player.station {
-            ViewThatFits(in: .vertical) {
-                content(station, tile: 260)
-                content(station, tile: 140)
-                ScrollView { content(station, tile: 140) }
+            GeometryReader { geometry in
+                let side = min(geometry.size.width - 56, geometry.size.height * 0.46)
+                ViewThatFits(in: .vertical) {
+                    content(station, side: side)
+                    ScrollView { content(station, side: side * 0.7) }
+                }
+                .frame(width: geometry.size.width, height: geometry.size.height)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(station.tint.opacity(0.18).gradient)
+            .background { Backdrop(station: station).ignoresSafeArea() }
+            .environment(\.colorScheme, .dark)
             .presentationDragIndicator(.visible)
+            .presentationBackground(.black)
         }
     }
 
-    private func content(_ station: Station, tile: CGFloat) -> some View {
-        VStack(spacing: 28) {
-            StationTile(station: station, side: tile)
-                .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
-
-            VStack(spacing: 6) {
-                Text(station.name).font(.title2.bold())
-                Text(station.subtitle).font(.subheadline).foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
-
-            nowOnAir.frame(minHeight: 56)
-
-            HStack(spacing: 36) {
-                skipButton("backward.fill", "Vorige zender", -1)
-                Button(action: player.toggle) {
-                    Image(systemName: player.isActive ? "pause.fill" : "play.fill")
-                        .font(.system(size: 34))
-                        .contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(Color(.systemBackground))
-                        .frame(width: 80, height: 80)
-                        .background(.primary, in: .circle)
-                }
-                .accessibilityLabel(player.isActive ? "Pauzeer" : "Speel af")
-                skipButton("forward.fill", "Volgende zender", 1)
-            }
-
-            HStack(spacing: 48) {
-                let isFavorite = favorites.contains(station)
-                Button { favorites.toggle(station) } label: {
-                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                        .font(.title2)
-                        .foregroundStyle(isFavorite ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel(isFavorite ? "Verwijder uit favorieten" : "Voeg toe aan favorieten")
+    private func content(_ station: Station, side: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 24)
+            StationTile(station: station, side: side)
+                .shadow(color: .black.opacity(0.35), radius: 28, y: 16)
+                .scaleEffect(player.isActive || reduceMotion ? 1 : 0.86)
+                .animation(.spring(duration: 0.45, bounce: 0.25), value: player.isActive)
+            Spacer(minLength: 28)
+            titles(station)
+            Spacer(minLength: 24)
+            controls
+            Spacer(minLength: 24)
+            HStack {
+                LiveBadge(state: player.state)
+                Spacer()
                 RoutePicker().frame(width: 44, height: 44)
             }
         }
         .buttonStyle(.plain)
-        .padding(24)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 28)
+        .padding(.bottom, 12)
     }
 
-    @ViewBuilder
-    private var nowOnAir: some View {
-        if player.state == .playing, let track = player.track {
-            VStack(spacing: 2) {
-                Text(track.title).font(.headline)
-                if let artist = track.artist { Text(artist).foregroundStyle(.secondary) }
+    /// Het nummer als we het kennen, anders de zender.
+    private func titles(_ station: Station) -> some View {
+        let track = player.state == .playing ? player.track : nil
+        let detail = track.map { [$0.artist, station.name].compactMap { $0 }.joined(separator: " · ") } ?? station.subtitle
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track?.title ?? station.name).font(.title2.bold())
+                Text(detail).font(.body).foregroundStyle(.white.opacity(0.75))
             }
             .lineLimit(2)
-            .multilineTextAlignment(.center)
-        } else {
-            Text(player.statusLine).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HeartButton(station: station)
         }
+    }
+
+    private var controls: some View {
+        HStack {
+            skipButton("backward.fill", "Vorige zender", -1)
+            Spacer()
+            Button(action: player.toggle) {
+                Image(systemName: player.isActive ? "pause.fill" : "play.fill")
+                    .font(.system(size: 34))
+                    .contentTransition(.symbolEffect(.replace))
+                    .foregroundStyle(.black)
+                    .frame(width: 80, height: 80)
+                    .background(.white, in: .circle)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(player.isActive ? "Pauzeer" : "Speel af")
+            Spacer()
+            skipButton("forward.fill", "Volgende zender", 1)
+        }
+        .padding(.horizontal, 20)
     }
 
     private func skipButton(_ symbol: String, _ label: String, _ step: Int) -> some View {
         Button { player.skip(step) } label: {
-            Image(systemName: symbol).font(.title2).frame(width: 52, height: 52).contentShape(.rect)
+            Image(systemName: symbol).font(.title).frame(width: 60, height: 60).contentShape(.rect)
         }
+        .buttonStyle(PressableStyle())
         .disabled(!player.canSkip)
         .opacity(player.canSkip ? 1 : 0.3)
         .accessibilityLabel(label)
+    }
+}
+
+private struct HeartButton: View {
+    let station: Station
+    @Environment(FavoritesStore.self) private var favorites
+
+    var body: some View {
+        let isFavorite = favorites.contains(station)
+        Button { favorites.toggle(station) } label: {
+            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                .font(.title2)
+                .symbolEffect(.bounce, value: isFavorite)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .sensoryFeedback(.selection, trigger: isFavorite)
+        .accessibilityLabel(isFavorite ? "Verwijder uit favorieten" : "Voeg toe aan favorieten")
+    }
+}
+
+private struct LiveBadge: View {
+    let state: RadioPlayer.State
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(state == .playing ? Color(red: 1, green: 0.27, blue: 0.27) : .white.opacity(0.5)).frame(width: 8, height: 8)
+            Text(label).font(.subheadline.weight(.medium))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var label: String {
+        switch state {
+        case .playing: "Live"
+        case .connecting: "Verbinden…"
+        case .failed: "Zender niet bereikbaar"
+        case .stopped: "Gepauzeerd"
+        }
+    }
+}
+
+/// De kleuren van het logo, sterk vervaagd en verdonkerd zodat witte tekst altijd leesbaar blijft.
+private struct Backdrop: View {
+    let station: Station
+    @State private var logo: UIImage?
+
+    var body: some View {
+        ZStack {
+            station.tint
+            if let logo {
+                GeometryReader { geometry in
+                    Image(uiImage: logo)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .scaleEffect(1.5)
+                        .blur(radius: 70, opaque: true)
+                }
+                .transition(.opacity)
+            }
+            LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
+        }
+        .clipped()
+        .task(id: station.id) {
+            let new = await StationArtwork.logo(for: station)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.5)) { logo = new }
+        }
     }
 }
 
@@ -145,7 +222,7 @@ struct PlayerView: View {
 private struct RoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.tintColor = .label
+        view.tintColor = .white
         view.prioritizesVideoDevices = false
         return view
     }

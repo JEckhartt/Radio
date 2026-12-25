@@ -15,6 +15,8 @@ final class RadioPlayer {
     private(set) var station: Station?
     private(set) var state: State = .stopped
     private(set) var track: TrackInfo?
+    /// Laatst beluisterde eerst.
+    private(set) var recents: [Station] = []
 
     var isActive: Bool { state == .playing || state == .connecting }
     var canSkip: Bool { queue.count > 1 }
@@ -33,14 +35,15 @@ final class RadioPlayer {
     @ObservationIgnored private var resumeAfterInterruption = false
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
-    private static let lastStationKey = "laatsteZender"
+    private static let recentsKey = "onlangs"
     /// Zo lang mag een stream stilstaan voor we opnieuw verbinden.
     private static let stallTimeout: Duration = .seconds(15)
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
-        if let data = UserDefaults.standard.data(forKey: Self.lastStationKey) {
-            station = try? JSONDecoder().decode(Station.self, from: data)
+        if let data = UserDefaults.standard.data(forKey: Self.recentsKey) {
+            recents = (try? JSONDecoder().decode([Station].self, from: data)) ?? []
+            station = recents.first
         }
         observeSystem()
         metadata.onTitle = { [weak self] in self?.received(title: $0) }
@@ -83,11 +86,20 @@ final class RadioPlayer {
         start(queue[(current + step + queue.count) % queue.count])
     }
 
+    /// Neemt nieuwe logo's en streams over uit een verse catalogus.
+    func update(from catalog: [Station]) {
+        let byID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        recents = recents.map { byID[$0.id] ?? $0 }
+        // Tijdens het spelen niet: de streamindex hoort bij de huidige lijst streams.
+        if !isActive, let station { self.station = byID[station.id] ?? station }
+    }
+
     // MARK: - Verbinding
 
     private func start(_ station: Station) {
         self.station = station
-        UserDefaults.standard.set(try? JSONEncoder().encode(station), forKey: Self.lastStationKey)
+        recents = Array(([station] + recents.filter { $0.id != station.id }).prefix(12))
+        UserDefaults.standard.set(try? JSONEncoder().encode(recents), forKey: Self.recentsKey)
         resumeAfterInterruption = false
         policy = ReconnectPolicy(streamCount: station.streams.count)
         streamIndex = 0

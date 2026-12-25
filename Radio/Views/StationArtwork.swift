@@ -107,7 +107,7 @@ struct StationTile: View {
             }
         }
         .frame(width: side, height: side)
-        .clipShape(.rect(cornerRadius: side * 0.22, style: .continuous))
+        .clipShape(.rect(cornerRadius: 6 + side * 0.05, style: .continuous))
         .accessibilityHidden(true)
         .task(id: station.id) {
             logo = StationArtwork.cachedLogo(for: station)

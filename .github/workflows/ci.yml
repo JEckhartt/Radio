@@ -43,14 +43,18 @@ jobs:
           xcrun simctl launch --console-pty "$UDID" be.jeckhartt.radio -autoplay vrt-mnmhits > log.txt 2>&1 &
           for _ in $(seq 60); do grep -q "staat=playing" log.txt && break; sleep 2; done
           sleep 10
-          shot zenders
+          shot luister
           xcrun simctl ui "$UDID" appearance dark
           sleep 2
-          shot donker
+          shot luister-donker
           grep -q "staat=playing" log.txt
-          xcrun simctl launch --terminate-running-process "$UDID" be.jeckhartt.radio -tabblad favorieten
-          sleep 6
+          open_app() { xcrun simctl launch --terminate-running-process "$UDID" be.jeckhartt.radio "$@"; sleep 9; }
+          open_app -tabblad zoek
+          shot zoek
+          open_app -tabblad favorieten -demo YES
           shot favorieten
+          open_app -autoplay vrt-vuurland -speler YES
+          shot speler
           grep ROOKTEST log.txt || { cat log.txt; exit 1; }
           grep -q "staat=playing" log.txt
       - name: Release-build voor een echt toestel

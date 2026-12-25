@@ -7,10 +7,14 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            StationsView()
+            HomeView()
                 .miniPlayer { showsPlayer = true }
-                .tabItem { Label("Zenders", systemImage: "antenna.radiowaves.left.and.right") }
+                .tabItem { Label("Luister", systemImage: "play.circle.fill") }
                 .tag("zenders")
+            SearchView()
+                .miniPlayer { showsPlayer = true }
+                .tabItem { Label("Zoek", systemImage: "magnifyingglass") }
+                .tag("zoek")
             FavoritesView(browse: { tab = "zenders" })
                 .miniPlayer { showsPlayer = true }
                 .tabItem { Label("Favorieten", systemImage: "heart.fill") }
@@ -18,6 +22,9 @@ struct RootView: View {
         }
         .sheet(isPresented: $showsPlayer) { PlayerView() }
         .tint(.brand)
+        #if DEBUG
+        .task { if UserDefaults.standard.bool(forKey: "speler") { showsPlayer = true } }
+        #endif
     }
 }
 
