@@ -113,6 +113,20 @@ final class RadioCoreTests: XCTestCase {
         XCTAssertEqual(history.previous(for: "x", current: nil, now: start + 300).count, 50)
     }
 
+    func testPlaybackSnapshotSurvivesTheTripToTheWidget() throws {
+        for title in ["RAY DALTON - GO THAT HIGH", "Stromae - Papaoutai é 🎵\nx", String(repeating: "é", count: 200) + " - " + String(repeating: "🎵", count: 200)] {
+            let snapshot = PlaybackSnapshot(station: mnm, track: try XCTUnwrap(TrackInfo(streamTitle: title, station: mnm)))
+            XCTAssertEqual(snapshot.words.count, PlaybackSnapshot.wordCount)
+            XCTAssertEqual(PlaybackSnapshot(words: snapshot.words), snapshot, title)
+        }
+        let plain = PlaybackSnapshot(station: mnm, track: nil)
+        XCTAssertNil(PlaybackSnapshot(words: plain.words)?.title)
+        XCTAssertNil(PlaybackSnapshot(words: Array(repeating: 0, count: PlaybackSnapshot.wordCount)))
+        var torn = plain.words
+        torn[1] ^= 1
+        XCTAssertNil(PlaybackSnapshot(words: torn))
+    }
+
     func testCleanName() {
         XCTAssertEqual(CatalogBuilder.cleanName(" Radio RGR Dance Rotselaar, Be"), "Radio RGR Dance Rotselaar")
         XCTAssertEqual(CatalogBuilder.cleanName("Radio Campus BXL 92.1 [AAC+]"), "Radio Campus BXL 92.1")

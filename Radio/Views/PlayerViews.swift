@@ -240,9 +240,7 @@ private struct Backdrop: View {
         ZStack {
             Color.black
             if let accent {
-                LinearGradient(stops: [.init(color: color(accent, 0.28), location: 0),
-                                       .init(color: color(accent, 0.13), location: 0.55),
-                                       .init(color: color(accent, 0.04), location: 1)], startPoint: .top, endPoint: .bottom)
+                accent.gradient
                     .id(accent)
                     .transition(.opacity)
             }
@@ -253,11 +251,6 @@ private struct Backdrop: View {
             let image = logo ?? StationArtwork.tile(for: station, side: 40)
             withAnimation(.easeInOut(duration: 0.5)) { accent = StationArtwork.accent(of: image) }
         }
-    }
-
-    private func color(_ accent: Accent, _ limit: Double) -> Color {
-        let shade = accent.darkened(to: limit)
-        return Color(red: shade.red, green: shade.green, blue: shade.blue)
     }
 }
 

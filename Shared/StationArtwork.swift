@@ -2,7 +2,7 @@ import RadioCore
 import SwiftUI
 import UIKit
 
-/// Tegels en logo's als UIImage, voor vergrendelscherm en CarPlay.
+/// Tegels en logo's als UIImage, voor vergrendelscherm, CarPlay en de widget.
 @MainActor
 enum StationArtwork {
     private static let cache = NSCache<NSString, UIImage>()
@@ -73,6 +73,18 @@ enum StationArtwork {
         guard let size = UIImage(data: data)?.size, size.width > 0, size.height > 0 else { return CGSize(width: 1, height: 1) }
         let scale = min(1, 600 / max(size.width, size.height))
         return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+}
+
+extension Accent {
+    var gradient: LinearGradient {
+        LinearGradient(stops: [.init(color: color(0.28), location: 0), .init(color: color(0.13), location: 0.55),
+                               .init(color: color(0.04), location: 1)], startPoint: .top, endPoint: .bottom)
+    }
+
+    private func color(_ limit: Double) -> Color {
+        let shade = darkened(to: limit)
+        return Color(red: shade.red, green: shade.green, blue: shade.blue)
     }
 }
 

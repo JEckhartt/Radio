@@ -31,6 +31,7 @@ final class RadioPlayer {
     @ObservationIgnored private var queue: [Station] = []
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private let nowPlaying = NowPlayingCenter()
+    @ObservationIgnored private let widget = WidgetUpdater()
     @ObservationIgnored private let metadata = StreamTitleReader()
     @ObservationIgnored private var policy = ReconnectPolicy(streamCount: 1)
     @ObservationIgnored private var streamIndex = 0
@@ -64,6 +65,8 @@ final class RadioPlayer {
             toggle: { [weak self] in self?.toggle() },
             skip: { [weak self] in self?.skip($0) }
         )
+        // Een net gestarte app speelt nog niets; de widget kan nog het oude nummer tonen.
+        widget.update(station: nil, track: nil, isPlaying: false)
     }
 
     // MARK: - Bediening
@@ -248,6 +251,7 @@ final class RadioPlayer {
 
     private func publish() {
         nowPlaying.update(station: station, track: track, isPlaying: isActive, canSkip: canSkip)
+        widget.update(station: station, track: track, isPlaying: isActive)
     }
 
     private func observeSystem() {

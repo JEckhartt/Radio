@@ -24,6 +24,7 @@ struct RootView: View {
         .tint(.brand)
         #if DEBUG
         .task { if UserDefaults.standard.bool(forKey: "speler") { showsPlayer = true } }
+        .overlay { if UserDefaults.standard.bool(forKey: "widget") { WidgetPreview().task { await WidgetTest.run() } } }
         #endif
     }
 }
