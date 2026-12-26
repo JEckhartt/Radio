@@ -52,6 +52,7 @@ struct WidgetContent {
 struct RadioWidgetView: View {
     let content: WidgetContent
     let isSmall: Bool
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     private var ids: [String] { content.stations.map(\.id) }
 
@@ -124,11 +125,16 @@ struct RadioWidgetView: View {
 
     private var pauseButton: some View {
         Button(intent: PauseRadioIntent()) {
-            Image(systemName: "pause.fill")
-                .font(.title3)
-                .foregroundStyle(.black)
-                .frame(width: 44, height: 44)
-                .background(.white, in: .circle)
+            if renderingMode == .fullColor {
+                Image(systemName: "pause.fill")
+                    .font(.title3)
+                    .foregroundStyle(.black)
+                    .frame(width: 44, height: 44)
+                    .background(.white, in: .circle)
+            } else {
+                // Een getint of doorzichtig beginscherm maakt alles wit; hier is het teken uit de cirkel gesneden.
+                Image(systemName: "pause.circle.fill").resizable().frame(width: 44, height: 44)
+            }
         }
         .accessibilityLabel("Pauzeer")
     }

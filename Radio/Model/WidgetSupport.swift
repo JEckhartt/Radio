@@ -52,6 +52,7 @@ struct WidgetPreview: View {
         VStack(spacing: 30) {
             widget(content, isSmall: false)
             widget(small, isSmall: true)
+            widget(content, isSmall: false).environment(\.widgetRenderingMode, .accented)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.gray)
